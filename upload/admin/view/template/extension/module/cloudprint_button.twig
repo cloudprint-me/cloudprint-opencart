@@ -1,0 +1,6 @@
+<a class="btn btn-primary" style="border-radius:8px;background:#176da9" href="{{ url|e }}">
+  <i class="fa fa-print"></i> CloudPrint · {{ l.slip|e }}
+</a>
+{% if receipt %}
+  <small class="label label-success">{{ l.accepted|e }} {{ receipt|e }}</small>
+{% endif %}

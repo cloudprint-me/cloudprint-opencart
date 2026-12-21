@@ -1,0 +1,164 @@
+{% macro fields(action, version) %}
+  <input type="hidden" name="version" value="{{ version|e }}">
+  <input type="hidden" name="action" value="{{ action|e }}">
+{% endmacro %}
+
+{{ header }}{{ column_left }}
+{% autoescape 'html' %}
+<div id="content">
+  <link rel="stylesheet" href="view/javascript/cloudprint/admin.css">
+  <main class="cp" lang="{{ current_ui }}" dir="{{ current_ui == 'ar' ? 'rtl' : 'ltr' }}">
+    <header class="mast">
+      <strong><img src="view/javascript/cloudprint/logo.svg" alt=""> CloudPrint</strong>
+      {% if demo %}<span class="badge-demo">{{ l.demo }}</span>{% endif %}
+    </header>
+    <article>
+      <header class="hero">
+        <div>
+          <h1>{% if is_order %}{{ l.slip }}{% if number %} · #{{ number }}{% endif %}{% else %}{{ l.orderPrinting }}{% endif %}</h1>
+          <p>{{ is_order ? 'PDF · A4' : l.intro }}</p>
+        </div>
+        <div class="art">
+          <img src="view/javascript/cloudprint/connection-printer.svg" alt="">
+          <img src="view/javascript/cloudprint/opencart.svg" alt="">
+        </div>
+      </header>
+      {% if error %}<p role="alert" class="notice error">{{ error }}</p>{% endif %}
+      {% if message %}<p role="status" class="notice">{{ message }}</p>{% endif %}
+      {% if flow %}
+        <section>
+          <form id="authorize" method="post" action="{{ authorize }}">
+            <input type="hidden" name="id" value="{{ flow }}">
+            <input type="hidden" name="profile_locale" value="{{ current_ui }}">
+            <button class="primary">{{ l.continue }}</button>
+          </form>
+          <script>
+            sessionStorage.setItem('cpoc-return', location.href);
+            document.getElementById('authorize').submit();
+          </script>
+        </section>
+      {% elseif is_order %}
+        <section>
+          {% if settings %}<a href="{{ settings }}">{{ l.configure }}</a>{% endif %}
+          {% if reopen %}<a href="{{ reopen }}">{{ l.slip }} · #{{ number }}</a>{% endif %}
+          {% if receipt %}<p class="notice">{{ l.accepted }} <code>{{ receipt }}</code></p>{% endif %}
+          {% if pdf %}
+            <div class="cp-actions">
+              <strong>{{ l.printLanguage }} · {{ actual }}</strong>
+              <a href="{{ pdf }}" target="_blank" rel="noopener">{{ l.directPdf }}</a>
+            </div>
+            {% if printers %}
+              <form method="post" action="{{ action }}" class="cp-actions">
+                <input type="hidden" name="preview" value="{{ token }}">
+                <label>{{ l.orderPrinter }}
+                  <select name="printer" required>
+                    {% if missing_printer %}
+                      <option value="" selected disabled>{{ l.accountPrinter }}</option>
+                    {% endif %}
+                    {% for key, p in printers %}
+                      {% if not pending or pending == key %}
+                        <option value="{{ key }}" {{ key == config.printer or key == pending ? 'selected' : '' }}>{{ p.name }}</option>
+                      {% endif %}
+                    {% endfor %}
+                  </select>
+                </label>
+                {% if receipt %}<input type="hidden" name="repeat" value="{{ receipt }}">{% endif %}
+                <button class="primary">{{ receipt ? l.reprint : l.print }}</button>
+              </form>
+            {% elseif not error %}
+              <p>{{ l.connectPrinter }}</p>
+            {% endif %}
+            <iframe title="{{ l.slip }}" src="{{ pdf }}"></iframe>
+          {% endif %}
+        </section>
+      {% elseif version %}
+        <section>
+          <div class="cp-actions">
+            {% if stores|length > 1 %}
+              <select aria-label="Store" onchange="location.href=this.value">
+                {% for key, name in stores %}
+                  <option value="{{ storeLinks[key] }}" {{ key == store_id ? 'selected' : '' }}>{{ name }}</option>
+                {% endfor %}
+              </select>
+            {% endif %}
+            <form method="post" action="{{ action }}">
+              {{ _self.fields('ui', version) }}
+              <label>{{ l.language }}
+                <select name="ui" onchange="this.form.submit()">
+                  <option value="auto">{{ l.auto }}</option>
+                  {% for key, name in languages %}
+                    <option value="{{ key }}" {{ ui == key ? 'selected' : '' }}>{{ name }}</option>
+                  {% endfor %}
+                </select>
+              </label>
+            </form>
+          </div>
+          {% if config.link %}
+            <p class="account">{{ l.linkedAccount }}<br><b>{{ config.link.name }}</b> · cloudprint.{{ config.link.region }}</p>
+            <h2>{{ l.printers }}</h2>
+            {% if printers %}
+              <form method="post" action="{{ action }}">
+                {{ _self.fields('printer', version) }}
+                {% for key, p in printers %}
+                  <label class="device">
+                    <input type="radio" name="printer" value="{{ key }}" required {{ key == config.printer ? 'checked' : '' }}>
+                    <span><b>{{ p.name }}</b><small>{{ p.agent_name }}</small></span>
+                    <i>{{ attribute(l, p.status) }}</i>
+                  </label>
+                {% endfor %}
+                <button class="primary">{{ l.save }}</button>
+              </form>
+            {% elseif not error %}
+              <p>{{ l.noPrinters }}</p>
+            {% endif %}
+            {% if config.printer %}
+              <form method="post" action="{{ action }}">
+                {{ _self.fields('test', version) }}
+                <input type="hidden" name="test_key" value="{{ test_key }}">
+                <button>{{ l.test }}</button>
+              </form>
+            {% endif %}
+          {% else %}
+            <h2>{{ l.setup }}</h2>
+            <p>{{ l.setupHelp }}</p>
+          {% endif %}
+          {% if config.link %}<details><summary>{{ l.manage }}</summary>{% endif %}
+          <form method="post" action="{{ action }}" class="cp-actions">
+            {{ _self.fields('connect', version) }}
+            <label>{{ l.region }}
+              <select name="region">
+                <option value="by">cloudprint.by</option>
+                <option value="me">cloudprint.me</option>
+              </select>
+            </label>
+            <button class="primary">{{ config.link ? l.switchAccount : l.connect }}</button>
+          </form>
+          {% if config.link %}
+            <form method="post" action="{{ action }}">
+              {{ _self.fields('disconnect', version) }}
+              <button>{{ l.disconnect }}</button>
+            </form>
+            </details>
+          {% endif %}
+        </section>
+        <section>
+          <h2>{{ l.printLanguage }}</h2>
+          <form method="post" action="{{ action }}" class="cp-actions">
+            {{ _self.fields('language', version) }}
+            <select name="language" aria-label="{{ l.printLanguage }}">
+              <option value="">{{ l.storeLocale }} · {{ attribute(packs, store_language)|default(store_language) }}</option>
+              {% for key, name in packs %}
+                <option value="{{ key }}" {{ config.language == key ? 'selected' : '' }}>{{ name }}</option>
+              {% endfor %}
+            </select>
+            <button>{{ l.saveLanguage }}</button>
+          </form>
+        </section>
+      {% elseif action %}
+        <section><a href="{{ action }}">{{ l.configure }}</a></section>
+      {% endif %}
+    </article>
+  </main>
+</div>
+{% endautoescape %}
+{{ footer }}

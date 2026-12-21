@@ -1,0 +1,37 @@
+Third-party notices for the OpenCart installer
+
+The installer includes the following components under their own licenses.
+Paths below are relative to system/library/cloudprint/ after installation.
+
+PHP libraries
+
+* Dompdf (LGPL 2.1), vendor/dompdf/dompdf/LICENSE.LGPL and AUTHORS.md.
+  Cpdf by Wayne Munro is in the public domain.
+* PHP Font Lib (LGPL 2.1 or later), vendor/dompdf/php-font-lib/LICENSE.
+* PHP SVG Lib (LGPL 3 or later), vendor/dompdf/php-svg-lib/LICENSE
+  and AUTHORS.md.
+* Ar-PHP by Khaled Al-Sham'aa (LGPL 3), vendor/khaled.alshamaa/ar-php/LICENSE.md.
+  Only Arabic.php and its glyph mapping table are bundled.
+* Masterminds HTML5 (MIT), vendor/masterminds/html5/LICENSE.txt and CREDITS.
+* Sabberworm PHP CSS Parser (MIT), vendor/sabberworm/php-css-parser/LICENSE.
+* Composer autoloader (MIT), vendor/composer/LICENSE.
+
+The PHP libraries are supplied as source files. You can replace them
+with compatible versions. The module's LICENSE includes the GNU GPL v3
+terms referenced by the GNU LGPL v3.
+
+Fonts and rendering resources
+
+* DejaVu 2.37, including Bitstream Vera and Arev notices, fonts/DejaVu-LICENSE.txt.
+* Droid Sans Fallback (Apache 2.0), fonts/DroidSansFallback-NOTICE.txt.
+  Digitized data copyright Google Corporation © 2006.
+* Nanum Gothic (SIL Open Font License 1.1), fonts/NanumGothic-OFL.txt.
+* Onest (SIL Open Font License 1.1), admin/view/javascript/cloudprint/Onest-OFL.txt
+  under the OpenCart installation directory.
+* Adobe AFM files, vendor/dompdf/dompdf/lib/fonts/mustRead.html.
+* ICC profile, vendor/dompdf/dompdf/lib/res/sRGB2014.icc.LICENSE.
+* Default stylesheet, vendor/dompdf/dompdf/lib/res/html.css, including
+  Mozilla portions under MPL 2.0 (https://mozilla.org/MPL/2.0/).
+
+The font files are unmodified. The build generates the additional
+Droid Sans Fallback and Nanum Gothic metrics using PHP Font Lib.
