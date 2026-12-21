@@ -41,7 +41,9 @@ class ControllerExtensionModuleCloudprint extends Controller
             $http,
             (string) getenv('CPOC_PUBLIC_URL'),
             (string) getenv('CPOC_CONNECTOR_API'),
-            $this->demo
+            $this->demo,
+            (string) getenv('CPOC_API_URL'),
+            (string) getenv('CPOC_ACCOUNT_URL'),
         );
     }
 
@@ -242,7 +244,7 @@ class ControllerExtensionModuleCloudprint extends Controller
     private function viewConfig(array $config): array
     {
         return [
-            'link' => array_intersect_key($config['link'] ?? [], ['name' => true, 'region' => true]),
+            'link' => array_intersect_key($config['link'] ?? [], ['name' => true]),
             'printer' => $config['printer'] ?? '',
             'language' => $config['language'] ?? '',
         ];

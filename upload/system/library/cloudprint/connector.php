@@ -8,8 +8,10 @@ final class Connector
     public function __construct(
         private Transport $http,
         private string $publicUrl,
-        private string $apiUrl,
+        private string $connectorUrl,
         private bool $demo,
+        private string $apiUrl = '',
+        private string $accountUrl = '',
     ) {
     }
 
@@ -18,30 +20,35 @@ final class Connector
         return $this->baseUrl($this->publicUrl) . '/authorize';
     }
 
-    public function start(string $region, string $return): array
+    public function start(string $return): array
     {
-        if (!in_array($region, ['by', 'me'], true)) {
-            throw new Failure('selectRegion');
-        }
-
+        $route = $this->route();
+        $connector = $this->connectorId();
         $secret = bin2hex(random_bytes(32));
-        $response = $this->post('/flows', $secret, ['region' => $region, 'return' => $return]);
+        $response = $this->post('/flows', $secret, ['route' => $route, 'return' => $return]);
         $id = $response['id'] ?? null;
         if (!is_string($id) || !preg_match('/^[a-f0-9]{48}$/D', $id)) {
             throw new Failure('unavailable');
         }
 
-        return ['id' => $id, 'secret' => $secret, 'expires' => time() + 600];
+        return [
+            'id' => $id,
+            'secret' => $secret,
+            'route' => $route,
+            'connector' => $connector,
+            'expires' => time() + 600,
+        ];
     }
 
     public function claim(array $flow): array
     {
+        $this->checkRoute($flow);
         $claim = $this->post('/flows/' . $flow['id'] . '/claim', $flow['secret']);
         if (($claim['status'] ?? '') !== 'connected') {
             return $claim;
         }
 
-        if (!in_array($claim['region'] ?? null, ['by', 'me'], true)
+        if (($claim['route'] ?? null) !== $flow['route']
             || ($claim['demo'] ?? null) !== $this->demo
             || !is_string($claim['account'] ?? null) || $claim['account'] === ''
             || !is_string($claim['name'] ?? null)
@@ -52,9 +59,10 @@ final class Connector
         return [
             'id' => $flow['id'],
             'secret' => $flow['secret'],
+            'route' => $flow['route'],
+            'connector' => $flow['connector'],
             'status' => 'connected',
-            'region' => $claim['region'],
-            'demo' => $claim['demo'],
+            'demo' => $this->demo,
             'account' => $claim['account'],
             'name' => $claim['name'],
         ];
@@ -62,6 +70,10 @@ final class Connector
 
     public function disconnect(array $link): void
     {
+        // Never send the old connection secret to a replacement service.
+        if (($link['demo'] ?? null) !== $this->demo || ($link['connector'] ?? null) !== $this->connectorId()) {
+            return;
+        }
         $result = $this->post('/flows/' . $link['id'] . '/disconnect', $link['secret']);
         if (($result['ok'] ?? null) !== true) {
             throw new Failure('unavailable');
@@ -72,24 +84,68 @@ final class Connector
     {
         if (empty($link['id']) || empty($link['secret']) || empty($link['account'])
             || ($link['demo'] ?? null) !== $this->demo
-            || !in_array($link['region'] ?? null, ['by', 'me'], true)
         ) {
             throw new Failure('connectPrinter');
         }
 
+        $this->checkRoute($link);
         $issued = $this->post('/flows/' . $link['id'] . '/token', $link['secret']);
-        if (!is_string($issued['token'] ?? null) || $issued['token'] === '') {
+        if (($issued['route'] ?? null) !== $link['route']
+            || !is_string($issued['token'] ?? null) || $issued['token'] === ''
+        ) {
             throw new Failure('unavailable');
         }
 
-        $origin = $this->demo ? 'http://demo-cloudprint:8196' : 'https://public-api.cloudprint.' . $link['region'];
-        return new Service($this->http, $origin, $issued['token']);
+        return new Service($this->http, $this->apiOrigin(), $issued['token']);
+    }
+
+    private function checkRoute(array $link): void
+    {
+        if (($link['connector'] ?? null) !== $this->connectorId() || ($link['route'] ?? null) !== $this->route()) {
+            throw new Failure('connectPrinter', '', 403);
+        }
+    }
+
+    private function connectorId(): string
+    {
+        return hash('sha256', $this->baseUrl($this->publicUrl) . "\n" . $this->endpoint());
+    }
+
+    private function route(): string
+    {
+        $account = $this->demo ? 'http://127.0.0.1:8196' : $this->origin($this->accountUrl, 'https://my.cloudprint.me');
+        return hash('sha256', $this->apiOrigin() . "\n" . $account);
+    }
+
+    private function apiOrigin(): string
+    {
+        return $this->demo
+            ? 'http://demo-cloudprint:8196'
+            : $this->origin($this->apiUrl, 'https://public-api.cloudprint.me');
+    }
+
+    private function origin(string $url, string $default): string
+    {
+        if ($url === '') {
+            return $default;
+        }
+        if (!preg_match('~^https://([a-z0-9.-]+|\[[a-f0-9:.]+\])(?::([1-9][0-9]{0,4}))?/?$~iD', $url, $parts)
+            || !filter_var($url, FILTER_VALIDATE_URL) || (int) ($parts[2] ?? 443) > 65535
+        ) {
+            throw new Failure('connectorUrl');
+        }
+        $port = $parts[2] ?? '443';
+        return 'https://' . strtolower($parts[1]) . ($port === '443' ? '' : ':' . $port);
+    }
+
+    private function endpoint(): string
+    {
+        return $this->baseUrl($this->connectorUrl === '' ? $this->publicUrl : $this->connectorUrl);
     }
 
     private function post(string $path, string $secret, array $data = []): array
     {
-        $url = $this->baseUrl($this->apiUrl ?: $this->publicUrl);
-        return $this->http->request($url . $path, $secret, $data);
+        return $this->http->request($this->endpoint() . $path, $secret, $data);
     }
 
     private function baseUrl(string $url): string

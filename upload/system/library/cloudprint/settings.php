@@ -93,7 +93,6 @@ final class Settings
             case 'connect':
                 $authorize = $this->connector->authorizeUrl();
                 $flow = $this->connector->start(
-                    $post['region'] ?? 'by',
                     HTTPS_CATALOG . 'index.php?route=extension/module/cloudprint/finish'
                 );
                 $flow['previous'] = $config['link']['id'] ?? '';

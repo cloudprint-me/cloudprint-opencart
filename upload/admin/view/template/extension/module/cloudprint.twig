@@ -94,7 +94,7 @@
             </form>
           </div>
           {% if config.link %}
-            <p class="account">{{ l.linkedAccount }}<br><b>{{ config.link.name }}</b> · cloudprint.{{ config.link.region }}</p>
+            <p class="account">{{ l.linkedAccount }}<br><b>{{ config.link.name }}</b></p>
             <h2>{{ l.printers }}</h2>
             {% if printers %}
               <form method="post" action="{{ action }}">
@@ -125,12 +125,6 @@
           {% if config.link %}<details><summary>{{ l.manage }}</summary>{% endif %}
           <form method="post" action="{{ action }}" class="cp-actions">
             {{ _self.fields('connect', version) }}
-            <label>{{ l.region }}
-              <select name="region">
-                <option value="by">cloudprint.by</option>
-                <option value="me">cloudprint.me</option>
-              </select>
-            </label>
             <button class="primary">{{ config.link ? l.switchAccount : l.connect }}</button>
           </form>
           {% if config.link %}

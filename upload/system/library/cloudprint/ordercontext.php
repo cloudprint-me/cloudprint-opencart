@@ -18,7 +18,7 @@ final class OrderContext
         $this->orderId = (int) $order['order_id'];
         $this->storeId = (int) $order['store_id'];
         $this->link = $config['link'] ?? [];
-        $this->account = ($this->link['region'] ?? '') . '/' . ($this->link['account'] ?? '');
+        $this->account = hash('sha256', ($this->link['route'] ?? '') . "\n" . ($this->link['account'] ?? ''));
     }
 
     public function checkPending(array $job): void

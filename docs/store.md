@@ -25,6 +25,12 @@ Set `CPOC_PUBLIC_URL` in the environment of the PHP workers serving OpenCart. Us
 
 The admin URL and `HTTPS_CATALOG` must use the same scheme, host and port. Keep JavaScript enabled and complete sign-in in the tab where you started. In a multi-store installation, repeat the connection and printer selection for each store.
 
+### Custom CloudPrint addresses
+
+By default, the module uses `https://public-api.cloudprint.me` for the API and `https://my.cloudprint.me` for sign-in. Only change these addresses if your integration operator provides custom endpoints. Set `CPOC_API_URL` and `CPOC_ACCOUNT_URL` in the PHP environment to match the connection service. Use HTTPS with a host and optional port. Omit credentials, paths, query strings and fragments.
+
+Check pending jobs and disconnect each store before changing the addresses. Reload PHP and connect each store again. Existing connections stop working if the addresses change. To retry a pending job, restore the original addresses and use the original account.
+
 ### Give staff access
 
 In **System → Users → User Groups**, edit the appropriate group.
@@ -50,7 +56,7 @@ Dompdf runs on the store server and uses OpenCart’s `sale/order_shipping.twig`
 | What you see | What to do |
 | --- | --- |
 | No CloudPrint button | Check that the module is installed and the user group has both access permissions. |
-| No printers | Check the selected store, account region and connected account. Verify that [CloudPrint Agent](https://cloudprint.me/docs/getting-started/) is linked to that account. |
+| No printers | Check the selected store and connected account. Verify that [CloudPrint Agent](https://cloudprint.me/docs/getting-started/) is linked to that account. |
 | No shipping method or a missing product | Check the order and catalog. OpenCart needs a shipping method and a catalog entry for each item to build the complete slip. |
 | Expired preview | Reopen the order and review the PDF again. A preview lasts 30 minutes and belongs to the user, order, store and connection that created it. |
 | CloudPrint rejected the first submission | Reopen the preview after correcting the document or choose another available printer. If a reprint was rejected, the order still shows the previous job ID. |

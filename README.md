@@ -30,7 +30,7 @@ docker run --rm -v "$PWD:/repo" -w /repo cloudprint-opencart-check sh tests/pack
 ## Connect a store
 
 1. [Connect CloudPrint Agent](https://cloudprint.me/docs/getting-started/) on the computer that can already print to your A4 printer.
-2. Select the store and account region in OpenCart. Choose **Connect CloudPrint** and approve access in the same browser tab.
+2. Select the store in OpenCart. Choose **Connect CloudPrint** and approve access in the same browser tab.
 3. Select a printer and click **Save printer**. Choose a language and click **Save print language**.
 
 ![Install CloudPrint Agent, link the computer to your account and select a printer.](https://raw.githubusercontent.com/cloudprint-me/.github/main/assets/agent-setup.jpg)
