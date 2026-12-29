@@ -69,7 +69,10 @@ final class Settings
 
         $message = $this->session->data['cpoc_store_notice'][$store] ?? '';
         unset($this->session->data['cpoc_store_notice'][$store]);
-        return ['version' => $version, 'test_key' => $test['key'], 'message' => $message];
+        return [
+            'version' => $version, 'test_key' => $test['key'], 'message' => $message,
+            'direct' => $this->connector->direct(),
+        ];
     }
 
     public function submit(int $store, array $config, string $language, array $post): ?array
@@ -93,11 +96,12 @@ final class Settings
             case 'connect':
                 $authorize = $this->connector->authorizeUrl();
                 $flow = $this->connector->start(
-                    HTTPS_CATALOG . 'index.php?route=extension/module/cloudprint/finish'
+                    $this->connector->direct() ? HTTPS_SERVER : HTTPS_CATALOG . 'index.php?route=extension/module/cloudprint/finish',
+                    $store,
                 );
                 $flow['previous'] = $config['link']['id'] ?? '';
                 $this->session->data['cpoc_flow'][$store] = $flow;
-                return ['flow' => $flow['id'], 'authorize' => $authorize];
+                return ['flow' => $flow['id'], 'authorize' => $authorize, 'direct' => $this->connector->direct()];
             case 'disconnect':
                 unset($this->session->data['cpoc_flow'][$store]);
                 if (isset($config['link'])) {

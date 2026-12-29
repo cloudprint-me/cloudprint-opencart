@@ -3,3 +3,18 @@
 .cp select{appearance:none;padding-inline-end:34px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23506371' stroke-width='1.7'/%3E%3C/svg%3E") right 12px center/11px auto no-repeat;cursor:pointer}.cp[dir=rtl] select{background-position:left 12px center}.cp button,.cp summary{cursor:pointer}.cp select:hover,.cp select:focus-visible{border-color:#176da9}.cp .device input{appearance:auto;width:16px;height:16px;margin:0}
 
 .cp summary{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #d8e2e8;padding-top:14px}.cp summary::after{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-inline-end:4px}.cp details[open] summary::after{transform:rotate(225deg)}.cp .device i{font-style:normal;color:#526473}
+
+.cp .cp-buttons{margin:12px 0;align-items:center}
+.cp .cp-buttons form{margin:0;max-width:100%}
+.cp .cp-buttons button{margin:0;white-space:normal}
+.cp .cp-buttons:last-child{margin-bottom:0}
+.cp .device input{flex:none}
+.cp .device>span,.cp .account,.cp h2{min-width:0;overflow-wrap:anywhere}
+.cp .device i{margin-inline-start:auto}
+@media(max-width:500px){
+  .cp .cp-buttons{gap:8px}
+  .cp .cp-buttons form,.cp .cp-buttons button{width:100%}
+  .cp .device:has(input[type=radio]){display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 10px;align-items:center}
+  .cp .device input[type=radio]{grid-row:span 2}
+  .cp .device i{margin:0}
+}

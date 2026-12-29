@@ -13,6 +13,16 @@ final class Connector
         private string $apiUrl = '',
         private string $accountUrl = '',
     ) {
+        if ($this->publicUrl === '' && $this->connectorUrl === '') {
+            $account = $this->demo ? 'http://localhost:28481' : $this->origin($accountUrl, 'https://my.cloudprint.me');
+            $this->publicUrl = $account . '/account-api/v1/stores';
+            $this->connectorUrl = $this->apiOrigin() . '/developer-api/v1/stores';
+        }
+    }
+
+    public function direct(): bool
+    {
+        return str_ends_with($this->publicUrl, '/account-api/v1/stores');
     }
 
     public function authorizeUrl(): string
@@ -20,12 +30,19 @@ final class Connector
         return $this->baseUrl($this->publicUrl) . '/authorize';
     }
 
-    public function start(string $return): array
+    public function start(string $return, int $store = 0): array
     {
         $route = $this->route();
         $connector = $this->connectorId();
         $secret = bin2hex(random_bytes(32));
-        $response = $this->post('/flows', $secret, ['route' => $route, 'return' => $return]);
+        $request = ['route' => $route];
+        if ($this->direct()) {
+            $origin = preg_replace('~^(https?://[^/]+).*~', '$1', $return);
+            $request += ['origin' => $origin, 'platform' => 'opencart', 'store' => (string) $store];
+        } else {
+            $request['return'] = $return;
+        }
+        $response = $this->post('/flows', $secret, $request);
         $id = $response['id'] ?? null;
         if (!is_string($id) || !preg_match('/^[a-f0-9]{48}$/D', $id)) {
             throw new Failure('unavailable');
@@ -113,14 +130,21 @@ final class Connector
 
     private function route(): string
     {
-        $account = $this->demo ? 'http://127.0.0.1:8196' : $this->origin($this->accountUrl, 'https://my.cloudprint.me');
+        $account = $this->demo
+            ? ($this->directDemo() ? 'http://localhost:28481' : 'http://127.0.0.1:8196')
+            : $this->origin($this->accountUrl, 'https://my.cloudprint.me');
         return hash('sha256', $this->apiOrigin() . "\n" . $account);
+    }
+
+    private function directDemo(): bool
+    {
+        return $this->demo && $this->publicUrl === 'http://localhost:28481/account-api/v1/stores';
     }
 
     private function apiOrigin(): string
     {
         return $this->demo
-            ? 'http://demo-cloudprint:8196'
+            ? ($this->directDemo() ? 'http://demo-cloudprint:8080' : 'http://demo-cloudprint:8196')
             : $this->origin($this->apiUrl, 'https://public-api.cloudprint.me');
     }
 

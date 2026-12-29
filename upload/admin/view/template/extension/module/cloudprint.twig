@@ -33,7 +33,7 @@
             <button class="primary">{{ l.continue }}</button>
           </form>
           <script>
-            sessionStorage.setItem('cpoc-return', location.href);
+            {% if not direct %}sessionStorage.setItem('cpoc-return', location.href);{% endif %}
             document.getElementById('authorize').submit();
           </script>
         </section>
@@ -97,7 +97,7 @@
             <p class="account">{{ l.linkedAccount }}<br><b>{{ config.link.name }}</b></p>
             <h2>{{ l.printers }}</h2>
             {% if printers %}
-              <form method="post" action="{{ action }}">
+              <form id="cpoc-printer" method="post" action="{{ action }}">
                 {{ _self.fields('printer', version) }}
                 {% for key, p in printers %}
                   <label class="device">
@@ -106,34 +106,61 @@
                     <i>{{ attribute(l, p.status) }}</i>
                   </label>
                 {% endfor %}
-                <button class="primary">{{ l.save }}</button>
               </form>
             {% elseif not error %}
               <p>{{ l.noPrinters }}</p>
             {% endif %}
-            {% if config.printer %}
-              <form method="post" action="{{ action }}">
-                {{ _self.fields('test', version) }}
-                <input type="hidden" name="test_key" value="{{ test_key }}">
-                <button>{{ l.test }}</button>
-              </form>
-            {% endif %}
+            <div class="cp-actions cp-buttons">
+              {% if printers %}
+                <button type="submit" class="primary" form="cpoc-printer">{{ l.save }}</button>
+              {% endif %}
+              {% if config.printer %}
+                <form method="post" action="{{ action }}">
+                  {{ _self.fields('test', version) }}
+                  <input type="hidden" name="test_key" value="{{ test_key }}">
+                  <button>{{ l.test }}</button>
+                </form>
+              {% endif %}
+            </div>
           {% else %}
             <h2>{{ l.setup }}</h2>
             <p>{{ l.setupHelp }}</p>
           {% endif %}
           {% if config.link %}<details><summary>{{ l.manage }}</summary>{% endif %}
-          <form method="post" action="{{ action }}" class="cp-actions">
-            {{ _self.fields('connect', version) }}
-            <button class="primary">{{ config.link ? l.switchAccount : l.connect }}</button>
-          </form>
-          {% if config.link %}
-            <form method="post" action="{{ action }}">
-              {{ _self.fields('disconnect', version) }}
-              <button>{{ l.disconnect }}</button>
+          <div class="cp-actions cp-buttons">
+            <form id="cpoc-connect" method="post" action="{{ action }}">
+              {{ _self.fields('connect', version) }}
+              <button class="primary">{{ config.link ? l.switchAccount : l.connect }}</button>
             </form>
-            </details>
-          {% endif %}
+            {% if direct %}
+              <script>
+                document.querySelector('#cpoc-connect')?.addEventListener('submit', event => {
+                  const form = event.currentTarget;
+                  const name = 'cloudprint_' + crypto.getRandomValues(new Uint32Array(2)).join('_');
+                  const tab = window.open('', name);
+                  if (!tab) {
+                    form.target = '_blank';
+                    return;
+                  }
+                  tab.opener = null;
+                  form.target = name;
+                  const timer = setInterval(() => {
+                    if (!tab.closed) return;
+                    clearInterval(timer);
+                    location.replace(form.getAttribute('action'));
+                  }, 500);
+                  setTimeout(() => clearInterval(timer), 600000);
+                });
+              </script>
+            {% endif %}
+            {% if config.link %}
+              <form method="post" action="{{ action }}">
+                {{ _self.fields('disconnect', version) }}
+                <button>{{ l.disconnect }}</button>
+              </form>
+            {% endif %}
+          </div>
+          {% if config.link %}</details>{% endif %}
         </section>
         <section>
           <h2>{{ l.printLanguage }}</h2>

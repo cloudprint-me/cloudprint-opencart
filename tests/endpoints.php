@@ -121,4 +121,12 @@ $demoRoute = hash('sha256', "http://demo-cloudprint:8196\nhttp://127.0.0.1:8196"
 $requests = [["$base/flows", ['id' => $id], 200, ['route' => $demoRoute, 'return' => $return]]];
 check($demo->start($return)['route'] === $demoRoute && !$requests, 'Demo must ignore origin overrides');
 
+$builtin = new Connector(new Transport(), '', '', false);
+check($builtin->authorizeUrl() === 'https://my.cloudprint.me/account-api/v1/stores/authorize', 'Account endpoint');
+$requests = [['https://public-api.cloudprint.me/developer-api/v1/stores/flows', ['id' => $id], 200, [
+    'route' => hash('sha256', "https://public-api.cloudprint.me\nhttps://my.cloudprint.me"),
+    'origin' => 'https://shop.example.test', 'platform' => 'opencart', 'store' => '2',
+]]];
+check($builtin->start($return, 2)['id'] === $id && !$requests, 'Store isolation');
+
 echo "CloudPrint endpoint checks passed.\n";

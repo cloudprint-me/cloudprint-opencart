@@ -23,7 +23,7 @@ Ask your integration operator for the HTTPS address of the connection service. I
 
 Set `CPOC_PUBLIC_URL` in the environment of the PHP workers serving OpenCart. Use the service’s base URL without a query string or fragment. Reload the workers after changing it. Setting it only in a terminal won’t change a running store.
 
-The admin URL and `HTTPS_CATALOG` must use the same scheme, host and port. Keep JavaScript enabled and complete sign-in in the tab where you started. In a multi-store installation, repeat the connection and printer selection for each store.
+The admin URL and `HTTPS_CATALOG` must use the same scheme, host and port. Keep JavaScript enabled. When using the connection service, complete sign-in in the tab where you started. In a multi-store installation, repeat the connection and printer selection for each store.
 
 ### Custom CloudPrint addresses
 

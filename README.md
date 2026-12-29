@@ -6,13 +6,15 @@
 
 Preview an A4 packing slip on the OpenCart order page and send that exact PDF to a warehouse printer. Each store can use its own CloudPrint account, printer and print language.
 
+Direct connections to CloudPrint aren’t available yet. You can preview PDFs, but you’ll need a connector to print.
+
 [Store setup](https://github.com/cloudprint-me/cloudprint-opencart/blob/main/docs/store.md) · [Documentation](https://cloudprint.me/docs/) · [Account](https://my.cloudprint.me/) · [Changelog](https://github.com/cloudprint-me/cloudprint-opencart/blob/main/CHANGELOG.md)
 
 ![OpenCart sends the PDF to CloudPrint. CloudPrint Agent delivers it to the selected printer.](https://raw.githubusercontent.com/cloudprint-me/.github/main/assets/print-flow.jpg)
 
 ## Install
 
-You need **OpenCart 3.0.5.1**, **PHP 8.1+**, MySQL and a CloudPrint account. Check the [server requirements](https://github.com/cloudprint-me/cloudprint-opencart/blob/main/docs/store.md#server-requirements) and ask your integration operator for the HTTPS address of the connection service.
+You need **OpenCart 3.0.5.1**, **PHP 8.1+**, MySQL and a CloudPrint account. Check the [server requirements](https://github.com/cloudprint-me/cloudprint-opencart/blob/main/docs/store.md#server-requirements).
 
 Build the installer with Git and Docker. If you already have the source, run the two Docker commands from its root. The build tests sample PDFs locally without a store account or printer.
 
@@ -23,14 +25,14 @@ docker build -t cloudprint-opencart-check dev
 docker run --rm -v "$PWD:/repo" -w /repo cloudprint-opencart-check sh tests/package.sh
 ```
 
-1. Set `CPOC_PUBLIC_URL` to the service address in the store’s PHP environment and reload the PHP workers.
+1. Ask your operator for the connector’s HTTPS address. Set `CPOC_PUBLIC_URL` in the store’s PHP environment and reload the PHP workers.
 2. In **Extensions → Installer**, upload `dist/cloudprint-opencart3.ocmod.zip` without extracting it.
 3. Go to **Extensions → Extensions**, select **Modules**, install **CloudPrint** and open its settings.
 
 ## Connect a store
 
 1. [Connect CloudPrint Agent](https://cloudprint.me/docs/getting-started/) on the computer that can already print to your A4 printer.
-2. Select the store in OpenCart. Choose **Connect CloudPrint** and approve access in the same browser tab.
+2. Select the store in OpenCart. Choose **Connect CloudPrint** and follow the prompts to approve access.
 3. Select a printer and click **Save printer**. Choose a language and click **Save print language**.
 
 ![Install CloudPrint Agent, link the computer to your account and select a printer.](https://raw.githubusercontent.com/cloudprint-me/.github/main/assets/agent-setup.jpg)
