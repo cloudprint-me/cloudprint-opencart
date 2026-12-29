@@ -5,19 +5,51 @@ namespace CloudPrint;
 
 final class Connector
 {
+    private readonly string $api;
+    private readonly string $publicUrl;
+    private readonly string $endpoint;
+    private readonly string $route;
+    private readonly string $connectorId;
+
     public function __construct(
-        private Transport $http,
-        private string $publicUrl,
-        private string $connectorUrl,
-        private bool $demo,
-        private string $apiUrl = '',
-        private string $accountUrl = '',
+        private readonly Transport $http,
+        string $publicUrl,
+        string $connectorUrl,
+        private readonly bool $demo,
+        string $apiUrl = '',
+        string $accountUrl = '',
     ) {
-        if ($this->publicUrl === '' && $this->connectorUrl === '') {
-            $account = $this->demo ? 'http://localhost:28481' : $this->origin($accountUrl, 'https://my.cloudprint.me');
+        $this->api = $this->origin($apiUrl, 'https://public-api.cloudprint.me');
+        $account = $this->origin($accountUrl, 'https://my.cloudprint.me');
+        if ($publicUrl === '' && $connectorUrl === '') {
             $this->publicUrl = $account . '/account-api/v1/stores';
-            $this->connectorUrl = $this->apiOrigin() . '/developer-api/v1/stores';
+            $this->endpoint = $this->api . '/developer-api/v1/stores';
+        } else {
+            $this->publicUrl = $this->baseUrl($publicUrl);
+            $this->endpoint = $connectorUrl === '' ? $this->publicUrl : $this->baseUrl($connectorUrl);
         }
+
+        $this->route = hash('sha256', $this->api . "\n" . $account);
+        $this->connectorId = hash('sha256', $this->publicUrl . "\n" . $this->endpoint);
+    }
+
+    public static function fromEnvironment(Transport $http): self
+    {
+        $demo = getenv('CPOC_MODE') === 'demo';
+        $demoApi = getenv('CPOC_DEMO_API_URL');
+        $demoAccount = getenv('CPOC_DEMO_ACCOUNT_URL');
+        if (!$demo && ($demoApi !== false || $demoAccount !== false)) {
+            throw new Failure('connectorUrl');
+        }
+
+        return new self(
+            $http,
+            (string) getenv('CPOC_PUBLIC_URL'),
+            (string) getenv('CPOC_CONNECTOR_API'),
+            $demo,
+            (string) ($demo ? $demoApi : getenv('CPOC_API_URL')),
+            (string) ($demo ? $demoAccount : getenv('CPOC_ACCOUNT_URL')),
+        );
     }
 
     public function direct(): bool
@@ -27,15 +59,13 @@ final class Connector
 
     public function authorizeUrl(): string
     {
-        return $this->baseUrl($this->publicUrl) . '/authorize';
+        return $this->publicUrl . '/authorize';
     }
 
     public function start(string $return, int $store = 0): array
     {
-        $route = $this->route();
-        $connector = $this->connectorId();
         $secret = bin2hex(random_bytes(32));
-        $request = ['route' => $route];
+        $request = ['route' => $this->route];
         if ($this->direct()) {
             $origin = preg_replace('~^(https?://[^/]+).*~', '$1', $return);
             $request += ['origin' => $origin, 'platform' => 'opencart', 'store' => (string) $store];
@@ -51,8 +81,8 @@ final class Connector
         return [
             'id' => $id,
             'secret' => $secret,
-            'route' => $route,
-            'connector' => $connector,
+            'route' => $this->route,
+            'connector' => $this->connectorId,
             'expires' => time() + 600,
         ];
     }
@@ -88,7 +118,7 @@ final class Connector
     public function disconnect(array $link): void
     {
         // Never send the old connection secret to a replacement service.
-        if (($link['demo'] ?? null) !== $this->demo || ($link['connector'] ?? null) !== $this->connectorId()) {
+        if (($link['demo'] ?? null) !== $this->demo || ($link['connector'] ?? null) !== $this->connectorId) {
             return;
         }
         $result = $this->post('/flows/' . $link['id'] . '/disconnect', $link['secret']);
@@ -113,63 +143,36 @@ final class Connector
             throw new Failure('unavailable');
         }
 
-        return new Service($this->http, $this->apiOrigin(), $issued['token']);
+        return new Service($this->http, $this->api, $issued['token']);
     }
 
     private function checkRoute(array $link): void
     {
-        if (($link['connector'] ?? null) !== $this->connectorId() || ($link['route'] ?? null) !== $this->route()) {
+        if (($link['connector'] ?? null) !== $this->connectorId || ($link['route'] ?? null) !== $this->route) {
             throw new Failure('connectPrinter', '', 403);
         }
     }
 
-    private function connectorId(): string
+    private function post(string $path, string $secret, array $data = []): array
     {
-        return hash('sha256', $this->baseUrl($this->publicUrl) . "\n" . $this->endpoint());
-    }
-
-    private function route(): string
-    {
-        $account = $this->demo
-            ? ($this->directDemo() ? 'http://localhost:28481' : 'http://127.0.0.1:8196')
-            : $this->origin($this->accountUrl, 'https://my.cloudprint.me');
-        return hash('sha256', $this->apiOrigin() . "\n" . $account);
-    }
-
-    private function directDemo(): bool
-    {
-        return $this->demo && $this->publicUrl === 'http://localhost:28481/account-api/v1/stores';
-    }
-
-    private function apiOrigin(): string
-    {
-        return $this->demo
-            ? ($this->directDemo() ? 'http://demo-cloudprint:8080' : 'http://demo-cloudprint:8196')
-            : $this->origin($this->apiUrl, 'https://public-api.cloudprint.me');
+        return $this->http->request($this->endpoint . $path, $secret, $data);
     }
 
     private function origin(string $url, string $default): string
     {
-        if ($url === '') {
+        if ($url === '' && !$this->demo) {
             return $default;
         }
-        if (!preg_match('~^https://([a-z0-9.-]+|\[[a-f0-9:.]+\])(?::([1-9][0-9]{0,4}))?/?$~iD', $url, $parts)
-            || !filter_var($url, FILTER_VALIDATE_URL) || (int) ($parts[2] ?? 443) > 65535
+        if (!preg_match('~^(https?)://([a-z0-9.-]+|\[[a-f0-9:.]+\])(?::([1-9][0-9]{0,4}))?/?$~iD', $url, $parts)
+            || (!$this->demo && strtolower($parts[1]) !== 'https')
+            || !filter_var($url, FILTER_VALIDATE_URL) || (int) ($parts[3] ?? 0) > 65535
         ) {
             throw new Failure('connectorUrl');
         }
-        $port = $parts[2] ?? '443';
-        return 'https://' . strtolower($parts[1]) . ($port === '443' ? '' : ':' . $port);
-    }
-
-    private function endpoint(): string
-    {
-        return $this->baseUrl($this->connectorUrl === '' ? $this->publicUrl : $this->connectorUrl);
-    }
-
-    private function post(string $path, string $secret, array $data = []): array
-    {
-        return $this->http->request($this->endpoint() . $path, $secret, $data);
+        $scheme = strtolower($parts[1]);
+        $defaultPort = $scheme === 'https' ? '443' : '80';
+        $port = $parts[3] ?? $defaultPort;
+        return $scheme . '://' . strtolower($parts[2]) . ($port === $defaultPort ? '' : ':' . $port);
     }
 
     private function baseUrl(string $url): string

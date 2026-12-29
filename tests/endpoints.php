@@ -53,7 +53,7 @@ function blocked(callable $call): void
     throw new \RuntimeException('Expected an invalid or changed connection to be blocked');
 }
 
-$base = 'https://connector.example.test';
+$base = 'https://bridge.example.test';
 $return = 'https://shop.example.test/index.php?route=extension/module/cloudprint/finish';
 $id = str_repeat('a', 48);
 foreach ([
@@ -116,12 +116,85 @@ foreach (['http://host.test', 'host.test', 'https://user@host.test', 'https://ho
     blocked(fn() => (new Connector(new Transport(), $base, '', false, '', $invalid))->start($return));
 }
 
-$demo = new Connector(new Transport(), $base, '', true, 'https://api.example.test', 'https://account.example.test');
-$demoRoute = hash('sha256', "http://demo-cloudprint:8196\nhttp://127.0.0.1:8196");
-$requests = [["$base/flows", ['id' => $id], 200, ['route' => $demoRoute, 'return' => $return]]];
-check($demo->start($return)['route'] === $demoRoute && !$requests, 'Demo must ignore origin overrides');
+foreach (['ftp://api.example.test', 'http://user@api.example.test', 'http://api.example.test:65536',
+          'http://api.example.test/path', 'http://api.example.test?', 'http://api.example.test#fragment'] as $invalid) {
+    blocked(fn() => (new Connector(new Transport(), '', '', true, $invalid, $base))->start($return));
+    blocked(fn() => (new Connector(new Transport(), $base, '', true, $base, $invalid))->start($return));
+}
 
-$builtin = new Connector(new Transport(), '', '', false);
+foreach (['http://bridge.example.test', 'https://user@bridge.example.test', 'https://bridge.example.test?key'] as $invalid) {
+    blocked(fn() => (new Connector(new Transport(), $invalid, '', false))->start($return));
+    blocked(fn() => (new Connector(new Transport(), $base, $invalid, false))->start($return));
+}
+
+$demoApi = 'http://api.example.test';
+$demoAccount = 'http://account.example.test';
+$demoRoute = hash('sha256', $demoApi . "\n" . $demoAccount);
+foreach ([['', ''], [$demoApi, ''], ['', $demoAccount]] as [$api, $account]) {
+    foreach (['', $base] as $public) {
+        blocked(fn() => (new Connector(new Transport(), $public, '', true, $api, $account))->start($return));
+    }
+}
+
+putenv('CPOC_MODE=demo');
+putenv('CPOC_API_URL=https://service.example.test');
+putenv('CPOC_ACCOUNT_URL=https://profile.example.test');
+putenv('CPOC_DEMO_API_URL');
+putenv('CPOC_DEMO_ACCOUNT_URL');
+putenv("CPOC_PUBLIC_URL=$base");
+putenv('CPOC_CONNECTOR_API');
+blocked(fn() => Connector::fromEnvironment(new Transport())->start($return));
+putenv('CPOC_DEMO_API_URL=http://API.example.test:80/');
+putenv("CPOC_DEMO_ACCOUNT_URL=$demoAccount");
+$demo = Connector::fromEnvironment(new Transport());
+$requests = [["$base/flows", ['id' => $id], 200, ['route' => $demoRoute, 'return' => $return]]];
+check($demo->start($return)['route'] === $demoRoute && !$requests, 'Demo must ignore production overrides');
+
+putenv('CPOC_PUBLIC_URL');
+$direct = Connector::fromEnvironment(new Transport());
+check($direct->authorizeUrl() === "$demoAccount/account-api/v1/stores/authorize", 'Direct sign-in destination');
+$endpoint = "$demoApi/developer-api/v1/stores";
+$requests = [
+    ["$endpoint/flows", ['id' => $id], 200, [
+        'route' => $demoRoute, 'origin' => 'https://shop.example.test', 'platform' => 'opencart', 'store' => '2',
+    ]],
+    ["$endpoint/flows/$id/claim", [
+        'demo' => true, 'route' => $demoRoute, 'status' => 'connected', 'account' => '2', 'name' => 'Test store',
+    ]],
+    ["$endpoint/flows/$id/token", ['token' => 'issued', 'route' => $demoRoute]],
+    ["$demoApi/api/v1/printers?limit=100", ['printers' => [], 'next_cursor' => null]],
+];
+$demoFlow = $direct->start($return, 2);
+$demoLink = $direct->claim($demoFlow);
+check($direct->client($demoLink)->printers() === [] && !$requests, 'Direct demo API destination');
+blocked(fn() => $demo->client($demoLink));
+putenv('CPOC_DEMO_ACCOUNT_URL');
+blocked(fn() => Connector::fromEnvironment(new Transport())->claim($demoFlow));
+blocked(fn() => Connector::fromEnvironment(new Transport())->client($demoLink));
+blocked(fn() => Connector::fromEnvironment(new Transport())->disconnect($demoLink));
+foreach (['CPOC_MODE', 'CPOC_MODE=demoo'] as $mode) {
+    putenv($mode);
+    foreach ([[$demoApi, null], [null, $demoAccount], [$demoApi, $demoAccount]] as [$api, $account]) {
+        putenv($api === null ? 'CPOC_DEMO_API_URL' : "CPOC_DEMO_API_URL=$api");
+        putenv($account === null ? 'CPOC_DEMO_ACCOUNT_URL' : "CPOC_DEMO_ACCOUNT_URL=$account");
+        blocked(fn() => Connector::fromEnvironment(new Transport())->start($return));
+    }
+}
+putenv('CPOC_MODE');
+putenv('CPOC_DEMO_API_URL');
+putenv('CPOC_DEMO_ACCOUNT_URL');
+$live = Connector::fromEnvironment(new Transport());
+check($live->authorizeUrl() === 'https://profile.example.test/account-api/v1/stores/authorize', 'Live account override');
+blocked(fn() => $live->client($demoLink));
+$requests = [['https://service.example.test/developer-api/v1/stores/flows', ['id' => $id], 200, [
+    'route' => hash('sha256', "https://service.example.test\nhttps://profile.example.test"),
+    'origin' => 'https://shop.example.test', 'platform' => 'opencart', 'store' => '2',
+]]];
+check($live->start($return, 2)['id'] === $id && !$requests, 'Live API override');
+
+putenv('CPOC_API_URL');
+putenv('CPOC_ACCOUNT_URL');
+$builtin = Connector::fromEnvironment(new Transport());
 check($builtin->authorizeUrl() === 'https://my.cloudprint.me/account-api/v1/stores/authorize', 'Account endpoint');
 $requests = [['https://public-api.cloudprint.me/developer-api/v1/stores/flows', ['id' => $id], 200, [
     'route' => hash('sha256', "https://public-api.cloudprint.me\nhttps://my.cloudprint.me"),

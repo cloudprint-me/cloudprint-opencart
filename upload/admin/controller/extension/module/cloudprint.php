@@ -22,8 +22,7 @@ class ControllerExtensionModuleCloudprint extends Controller
 
     private Storage $storage;
     private Languages $languages;
-    private Connector $connector;
-    private bool $demo;
+    private ?Connector $connector = null;
 
     public function __construct(Registry $registry)
     {
@@ -33,17 +32,6 @@ class ControllerExtensionModuleCloudprint extends Controller
             $this->session->data['cpoc_ui'] ?? $_COOKIE['cpoc_ui'] ?? 'auto',
             $_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '',
             (string) $this->config->get('config_admin_language')
-        );
-
-        $this->demo = getenv('CPOC_MODE') === 'demo';
-        $http = new Transport();
-        $this->connector = new Connector(
-            $http,
-            (string) getenv('CPOC_PUBLIC_URL'),
-            (string) getenv('CPOC_CONNECTOR_API'),
-            $this->demo,
-            (string) getenv('CPOC_API_URL'),
-            (string) getenv('CPOC_ACCOUNT_URL'),
         );
     }
 
@@ -90,7 +78,7 @@ class ControllerExtensionModuleCloudprint extends Controller
             $data = $this->storeLinks($store);
             $settings = new Settings(
                 $this->storage,
-                $this->connector,
+                $this->connector(),
                 $this->languages,
                 new Pdf(),
                 $this->session
@@ -114,7 +102,7 @@ class ControllerExtensionModuleCloudprint extends Controller
             $data['store_language'] = $this->paperLanguage($store, []);
             $data['config'] = $this->viewConfig($config);
             if (isset($config['link'])) {
-                $data['printers'] = $this->connector->client($config['link'])->printers();
+                $data['printers'] = $this->connector()->client($config['link'])->printers();
             }
         } catch (Throwable $error) {
             $data['error'] = $this->message($error);
@@ -137,7 +125,7 @@ class ControllerExtensionModuleCloudprint extends Controller
             $data += $this->printing()->prepare($context, $language);
             $data['pdf'] = $this->link('file', ['order_id' => $context->orderId, 'preview' => $data['token']]);
             if ($context->link) {
-                $printers = $this->connector->client($context->link)->printers();
+                $printers = $this->connector()->client($context->link)->printers();
                 if ($data['pending'] !== '' && !isset($printers[$data['pending']])) {
                     throw new Failure('retryOriginal');
                 }
@@ -211,9 +199,14 @@ class ControllerExtensionModuleCloudprint extends Controller
         return new OrderContext($order, (int) $this->user->getId(), $config);
     }
 
+    private function connector(): Connector
+    {
+        return $this->connector ??= Connector::fromEnvironment(new Transport());
+    }
+
     private function printing(): OrderPrinting
     {
-        return new OrderPrinting($this->storage, $this->connector, new PackingSlip($this->registry, new Pdf()));
+        return new OrderPrinting($this->storage, $this->connector(), new PackingSlip($this->registry, new Pdf()));
     }
 
     private function storeLinks(int $store): array
@@ -283,7 +276,7 @@ class ControllerExtensionModuleCloudprint extends Controller
             $data[$name] = $this->load->controller('common/' . $name);
         }
         $data['l'] = $this->languages->labels;
-        $data['demo'] = $this->demo;
+        $data['demo'] = getenv('CPOC_MODE') === 'demo';
         $data['languages'] = Languages::NAMES;
         $data['ui'] = $this->languages->preference;
         $data['current_ui'] = $this->languages->current;
