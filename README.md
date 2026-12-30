@@ -27,7 +27,7 @@ docker run --rm -v "$PWD:/repo" -w /repo cloudprint-opencart-check sh tests/pack
 
 1. Ask your operator for the connector’s HTTPS address. Set `CPOC_PUBLIC_URL` in the store’s PHP environment and reload the PHP workers.
 2. In **Extensions → Installer**, upload `dist/cloudprint-opencart3.ocmod.zip` without extracting it.
-3. Go to **Extensions → Extensions**, select **Modules**, install **CloudPrint** and open its settings.
+3. Go to **Extensions → Extensions**, select **Modules**, install **CloudPrint · Packing slip (PDF)** and open its settings.
 
 ## Connect a store
 

@@ -1,6 +1,16 @@
 {
     "name": "cloudprint/opencart-packing-slip",
-    "description": "Manual CloudPrint packing slips for OpenCart",
+    "description": "Preview A4 packing slips as PDFs in OpenCart 3 and print them through a CloudPrint connector.",
+    "keywords": [
+        "opencart", "opencart3", "opencart-extension", "cloudprint", "cloud-printing",
+        "packing-slips", "pdf-printing", "order-printing", "warehouse-printing"
+    ],
+    "homepage": "https://cloudprint.me/",
+    "support": {
+        "source": "https://github.com/cloudprint-me/cloudprint-opencart",
+        "issues": "https://github.com/cloudprint-me/cloudprint-opencart/issues",
+        "docs": "https://github.com/cloudprint-me/cloudprint-opencart/blob/main/docs/store.md"
+    },
     "type": "library",
     "license": "GPL-3.0-or-later",
     "require": {
